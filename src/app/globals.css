@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+:root {
+  --sidebar-navy: #0D253F;
+  --sidebar-navy-light: #133152;
+  --sidebar-active: #15626D;
+  --brand-teal: #0D9488;
+  --brand-teal-bright: #10A39A;
+  --brand-blue: #3B82C4;
+  --brand-coral: #F05A3F;
+  --canvas-bg: #F4F7FA;
+  --surface-card: #FFFFFF;
+  --border-subtle: #E8EEF4;
+  --text-primary: #0F172A;
+  --text-secondary: #64748B;
+}
+
+@theme inline {
+  --color-background: var(--canvas-bg);
+  --color-foreground: var(--text-primary);
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains), monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--canvas-bg);
+  color: var(--text-primary);
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Soft SaaS card elevation matching mockup */
+.lms-card {
+  background: #ffffff;
+  border: 1px solid #E8EEF4;
+  border-radius: 16px;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.035);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.lms-card-hover:hover {
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.07);
+}
+
+/* Chevron pipeline arrow headers matching mockup */
+.chevron-stage {
+  clip-path: polygon(0% 0%, calc(100% - 14px) 0%, 100% 50%, calc(100% - 14px) 100%, 0% 100%, 12px 50%);
+}
+
+.chevron-stage-first {
+  clip-path: polygon(0% 0%, calc(100% - 14px) 0%, 100% 50%, calc(100% - 14px) 100%, 0% 100%);
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+}
+
+/* Clean custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
