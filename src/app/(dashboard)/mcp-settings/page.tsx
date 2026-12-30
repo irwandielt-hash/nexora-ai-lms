@@ -271,7 +271,7 @@ export default function McpSettingsPage() {
 
           <div className="p-3.5 rounded-xl bg-[#0D253F] text-slate-100 font-mono text-[11px] space-y-1.5">
             <div className="flex items-center justify-between text-teal-300">
-              <span>Streamable HTTP Endpoint</span>
+              <span>MCP Server URL (OAuth 2.1 + Streamable HTTP)</span>
               <button
                 type="button"
                 onClick={() => copyText(mcpEndpoint, 'URL Endpoint MCP disalin!')}
@@ -281,7 +281,11 @@ export default function McpSettingsPage() {
               </button>
             </div>
             <p className="text-white break-all">{mcpEndpoint}</p>
-            <p className="text-slate-400 pt-1">Header Autentikasi:</p>
+            <p className="text-slate-300 font-sans text-[11px] pt-1 leading-relaxed">
+              <strong className="text-teal-300">Gemini / ChatGPT (OAuth 2.1 Otomatis):</strong>{' '}
+              Tempel URL di atas, <strong>kosongkan</strong> Client ID &amp; Client Secret, lalu klik Next dan izinkan akses dengan akun Dosen atau Personal MCP Key.
+            </p>
+            <p className="text-slate-400 pt-1">Atau via Bearer Token langsung (CLI / Cursor):</p>
             <p className="text-teal-200">Authorization: Bearer lms_mcp_&lt;KUNCI_PRIBADI&gt;</p>
           </div>
 

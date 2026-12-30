@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { createAnonServerClient } from '@/lib/supabase/server';
 import { computeClassGradebook } from '@/lib/grades';
 import { fetchDriveTextContent } from '@/lib/drive';
+import { getPublicOrigin, OAUTH_CORS_HEADERS } from '@/lib/oauth';
 import {
   Assignment,
   AttendanceRecord,
@@ -379,24 +380,51 @@ function extractBearerToken(req: NextRequest): string | null {
   return token || null;
 }
 
+function unauthorizedMcpResponse(request: NextRequest, invalidToken = false) {
+  const origin = getPublicOrigin(request);
+  const resourceMetadataUrl = `${origin}/.well-known/oauth-protected-resource/api/mcp`;
+  const wwwAuth = invalidToken
+    ? `Bearer error="invalid_token", resource_metadata="${resourceMetadataUrl}", scope="mcp:tools"`
+    : `Bearer resource_metadata="${resourceMetadataUrl}", scope="mcp:tools"`;
+
+  return NextResponse.json(
+    {
+      jsonrpc: '2.0',
+      error: {
+        code: -32001,
+        message: invalidToken
+          ? 'Unauthorized: Invalid or revoked access token'
+          : 'Unauthorized: OAuth 2.1 Bearer token required',
+      },
+      id: null,
+    },
+    {
+      status: 401,
+      headers: {
+        ...OAUTH_CORS_HEADERS,
+        'WWW-Authenticate': wwwAuth,
+      },
+    }
+  );
+}
+
 async function handleMcpRequest(request: NextRequest) {
   const token = extractBearerToken(request);
   if (!token) {
-    return NextResponse.json(
-      {
-        jsonrpc: '2.0',
-        error: {
-          code: -32001,
-          message:
-            'Unauthorized: Sertakan header Authorization: Bearer <LMS_MCP_API_KEY>',
-        },
-        id: null,
-      },
-      { status: 401 }
-    );
+    return unauthorizedMcpResponse(request, false);
   }
 
   const keyHash = crypto.createHash('sha256').update(token).digest('hex');
+
+  // Verify token hash is active so revoked/invalid tokens return strict HTTP 401 for OAuth refresh
+  const supabase = createAnonServerClient();
+  const { data: valid } = await supabase.rpc('mcp_verify_key_hash', {
+    p_key_hash: keyHash,
+  });
+
+  if (!valid) {
+    return unauthorizedMcpResponse(request, true);
+  }
 
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -406,7 +434,15 @@ async function handleMcpRequest(request: NextRequest) {
   const server = buildMcpServer(keyHash);
   await server.connect(transport);
 
-  return await transport.handleRequest(request);
+  const response = await transport.handleRequest(request);
+  const headers = new Headers(response.headers);
+  Object.entries(OAUTH_CORS_HEADERS).forEach(([k, v]) => headers.set(k, v));
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -414,31 +450,13 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  const auth = extractBearerToken(request);
-  if (!auth) {
-    return NextResponse.json({
-      service: 'Nexora Personal AI-Ready LMS MCP Server',
-      protocol: 'Model Context Protocol (Streamable HTTP)',
-      endpoint: '/api/mcp',
-      authentication: 'Authorization: Bearer lms_mcp_<PERSONAL_KEY>',
-      tools_count: 10,
-      tools: [
-        'list_classes',
-        'get_class_gradebook',
-        'get_attendance_summary',
-        'list_submissions',
-        'read_drive_submission',
-        'create_material',
-        'create_assignment_with_rubric',
-        'create_quiz_with_questions',
-        'grade_submission_by_rubric',
-        'record_attendance',
-      ],
-    });
-  }
   return handleMcpRequest(request);
 }
 
 export async function DELETE(request: NextRequest) {
   return handleMcpRequest(request);
+}
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: OAUTH_CORS_HEADERS });
 }
