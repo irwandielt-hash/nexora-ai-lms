@@ -18,6 +18,7 @@ import {
   HelpCircle,
   KeyRound,
   LayoutGrid,
+  Loader2,
   LogOut,
   Menu,
   Plus,
@@ -44,6 +45,7 @@ export default function AppShell({
   const supabase = createClient();
 
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [navigatingHref, setNavigatingHref] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -53,6 +55,18 @@ export default function AppShell({
   const [newPassword, setNewPassword] = useState('');
   const [pwSaving, setPwSaving] = useState(false);
   const [pwMessage, setPwMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNavigatingHref(null);
+  }, [pathname]);
+
+  function startNav(href: string) {
+    const cleanTarget = href.split('?')[0];
+    if (cleanTarget !== pathname) {
+      setNavigatingHref(cleanTarget);
+    }
+    setMobileOpen(false);
+  }
 
   const isLecturer = profile.role === 'lecturer';
 
@@ -174,28 +188,36 @@ export default function AppShell({
         <nav className="space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
+            const currentPath = navigatingHref || pathname;
             const active =
               item.href === '/'
-                ? pathname === '/'
-                : pathname.startsWith(item.href);
+                ? currentPath === '/'
+                : currentPath.startsWith(item.href);
+            const isLoadingThis = navigatingHref === item.href;
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium transition-all ${
+                prefetch={true}
+                onClick={() => startNav(item.href)}
+                className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium transition-all active:scale-[0.98] ${
                   active
                     ? 'bg-[#15626D] text-white shadow-sm shadow-black/15'
                     : 'text-slate-300/90 hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
-                <Icon
-                  className={`w-[18px] h-[18px] shrink-0 ${
-                    active ? 'text-[#5EEAD4]' : 'text-slate-400'
-                  }`}
-                />
-                <span>{item.label}</span>
+                <span className="flex items-center gap-3 min-w-0">
+                  <Icon
+                    className={`w-[18px] h-[18px] shrink-0 ${
+                      active ? 'text-[#5EEAD4]' : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {isLoadingThis && (
+                  <Loader2 className="w-3.5 h-3.5 text-[#5EEAD4] animate-spin shrink-0" />
+                )}
               </Link>
             );
           })}
@@ -209,6 +231,7 @@ export default function AppShell({
             </span>
             <Link
               href={isLecturer ? '/classes?new=1' : '/assignments'}
+              onClick={() => startNav(isLecturer ? '/classes' : '/assignments')}
               className="text-slate-400 hover:text-white transition"
               title="Aksi Cepat"
             >
@@ -222,8 +245,8 @@ export default function AppShell({
                 <Link
                   key={act.label}
                   href={act.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-[12.5px] text-slate-300/85 hover:text-white hover:bg-white/[0.06] transition"
+                  onClick={() => startNav(act.href)}
+                  className="flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-[12.5px] text-slate-300/85 hover:text-white hover:bg-white/[0.06] active:scale-[0.98] transition"
                 >
                   <Icon className="w-4 h-4 text-slate-400 shrink-0" />
                   <span className="truncate">{act.label}</span>
@@ -268,6 +291,13 @@ export default function AppShell({
 
   return (
     <div className="min-h-screen flex bg-[#F4F7FA]">
+      {/* Instant Top Navigation Progress Bar */}
+      {navigatingHref && (
+        <div className="fixed top-0 left-0 right-0 h-[3px] z-[60] bg-teal-100/70 overflow-hidden pointer-events-none">
+          <div className="h-full w-1/2 bg-gradient-to-r from-[#0D9488] via-[#14B8A6] to-[#0D9488] lms-nav-progress" />
+        </div>
+      )}
+
       {/* Desktop Fixed Sidebar */}
       <aside className="hidden lg:block w-[248px] shrink-0 fixed inset-y-0 left-0 z-30">
         {SidebarContent}

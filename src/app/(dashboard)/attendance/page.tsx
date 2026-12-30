@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { useCurrentProfile } from '@/components/layout/ProfileContext';
 import { computeParticipatoryScore } from '@/lib/grades';
 import {
   AttendanceRecord,
@@ -11,7 +12,6 @@ import {
   ClassEnrollment,
   CourseClass,
   DEFAULT_ATTENDANCE_WEIGHTS,
-  Profile,
 } from '@/types/lms';
 import {
   CalendarCheck,
@@ -24,8 +24,8 @@ import {
 
 export default function AttendancePage() {
   const supabase = createClient();
+  const profile = useCurrentProfile();
 
-  const [profile, setProfile] = useState<Profile | null>(null);
   const [classes, setClasses] = useState<CourseClass[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<string>('');
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
@@ -50,19 +50,14 @@ export default function AttendancePage() {
     setTimeout(() => setToast(null), 3500);
   }
 
-  async function loadClassAttendance(targetClassId?: string, targetSessionId?: string) {
-    setLoading(true);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
+  async function loadClassAttendance(targetClassId?: string, targetSessionId?: string, silent = false) {
+    if (!silent && classes.length === 0) setLoading(true);
 
-    const [{ data: prof }, { data: clsData }] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', user.id).single(),
-      supabase.from('classes').select('*').order('course_code'),
-    ]);
+    const { data: clsData } = await supabase
+      .from('classes')
+      .select('*')
+      .order('course_code');
 
-    setProfile(prof as Profile);
     const clsList = (clsData || []) as CourseClass[];
     setClasses(clsList);
 

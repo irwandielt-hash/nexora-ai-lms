@@ -4,7 +4,8 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { CourseClass, Profile } from '@/types/lms';
+import { useCurrentProfile } from '@/components/layout/ProfileContext';
+import { CourseClass } from '@/types/lms';
 import {
   ArrowRight,
   BookOpen,
@@ -25,8 +26,8 @@ interface ClassWithStats extends CourseClass {
 function ClassesPageContent() {
   const supabase = createClient();
   const searchParams = useSearchParams();
+  const profile = useCurrentProfile();
 
-  const [profile, setProfile] = useState<Profile | null>(null);
   const [classes, setClasses] = useState<ClassWithStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -41,30 +42,18 @@ function ClassesPageContent() {
     study_program: 'Teknik Informatika',
     faculty: 'Fakultas Teknik',
     semester: '20261',
-    lecturer_display_name: '',
+    lecturer_display_name: profile?.full_name || '',
   });
 
-  async function loadData() {
-    setLoading(true);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
+  async function loadData(silent = false) {
+    if (!silent) setLoading(true);
 
-    const [{ data: prof }, { data: clsData }, { data: enrData }, { data: matData }] =
+    const [{ data: clsData }, { data: enrData }, { data: matData }] =
       await Promise.all([
-        supabase.from('profiles').select('*').eq('id', user.id).single(),
         supabase.from('classes').select('*').order('semester', { ascending: false }),
         supabase.from('class_enrollments').select('class_id'),
         supabase.from('materials').select('class_id'),
       ]);
-
-    const p = prof as Profile;
-    setProfile(p);
-    setForm((prev) => ({
-      ...prev,
-      lecturer_display_name: prev.lecturer_display_name || p?.full_name || '',
-    }));
 
     const enrCount = new Map<string, number>();
     (enrData || []).forEach((e: { class_id: string }) => {

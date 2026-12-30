@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { useCurrentProfile } from '@/components/layout/ProfileContext';
 import { computeClassGradebook, computeCpmkAttainment, CpmkAttainmentRow } from '@/lib/grades';
 import {
   Assignment,
@@ -12,7 +13,6 @@ import {
   CourseClass,
   GradeCategory,
   LearningOutcome,
-  Profile,
   Quiz,
   QuizAttempt,
   StudentGradeRow,
@@ -27,8 +27,8 @@ import {
 
 export default function GradebookPage() {
   const supabase = createClient();
+  const profile = useCurrentProfile();
 
-  const [profile, setProfile] = useState<Profile | null>(null);
   const [classes, setClasses] = useState<CourseClass[]>([]);
   const [selectedClassId, setSelectedClassId] = useState('');
   const [categories, setCategories] = useState<GradeCategory[]>([]);
@@ -37,18 +37,13 @@ export default function GradebookPage() {
   const [loading, setLoading] = useState(true);
 
   async function loadGradebook(targetClassId?: string) {
-    setLoading(true);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
+    if (classes.length === 0) setLoading(true);
 
-    const [{ data: prof }, { data: clsData }] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', user.id).single(),
-      supabase.from('classes').select('*').order('course_code'),
-    ]);
+    const { data: clsData } = await supabase
+      .from('classes')
+      .select('*')
+      .order('course_code');
 
-    setProfile(prof as Profile);
     const clsList = (clsData || []) as CourseClass[];
     setClasses(clsList);
 

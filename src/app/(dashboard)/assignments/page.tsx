@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { useCurrentProfile } from '@/components/layout/ProfileContext';
 import {
   Assignment,
   ClassEnrollment,
@@ -38,8 +39,8 @@ interface DraftCriterion {
 
 export default function AssignmentsPage() {
   const supabase = createClient();
+  const profile = useCurrentProfile();
 
-  const [profile, setProfile] = useState<Profile | null>(null);
   const [classes, setClasses] = useState<CourseClass[]>([]);
   const [selectedClassId, setSelectedClassId] = useState('');
   const [categories, setCategories] = useState<GradeCategory[]>([]);
@@ -98,20 +99,14 @@ export default function AssignmentsPage() {
   }
 
   async function loadAll(targetClassId?: string, targetAsgnId?: string) {
-    setLoading(true);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
+    if (classes.length === 0) setLoading(true);
+    const p = profile;
 
-    const [{ data: prof }, { data: clsData }, { data: tplData }] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', user.id).single(),
+    const [{ data: clsData }, { data: tplData }] = await Promise.all([
       supabase.from('classes').select('*').order('course_code'),
       supabase.from('rubric_templates').select('*').order('created_at', { ascending: false }),
     ]);
 
-    const p = prof as Profile;
-    setProfile(p);
     const clsList = (clsData || []) as CourseClass[];
     setClasses(clsList);
     setTemplates((tplData || []) as RubricTemplate[]);

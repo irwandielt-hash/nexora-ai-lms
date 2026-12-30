@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { useCurrentProfile } from '@/components/layout/ProfileContext';
 import {
   CourseClass,
   GradeCategory,
@@ -35,8 +36,8 @@ function shuffleArray<T>(arr: T[]): T[] {
 
 export default function QuizzesPage() {
   const supabase = createClient();
+  const profile = useCurrentProfile();
 
-  const [profile, setProfile] = useState<Profile | null>(null);
   const [classes, setClasses] = useState<CourseClass[]>([]);
   const [selectedClassId, setSelectedClassId] = useState('');
   const [quizCategoryId, setQuizCategoryId] = useState('');
@@ -91,19 +92,14 @@ export default function QuizzesPage() {
   }
 
   async function loadAll(targetClassId?: string, targetQuizId?: string) {
-    setLoading(true);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
+    if (classes.length === 0) setLoading(true);
+    const p = profile;
 
-    const [{ data: prof }, { data: clsData }] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', user.id).single(),
-      supabase.from('classes').select('*').order('course_code'),
-    ]);
+    const { data: clsData } = await supabase
+      .from('classes')
+      .select('*')
+      .order('course_code');
 
-    const p = prof as Profile;
-    setProfile(p);
     const clsList = (clsData || []) as CourseClass[];
     setClasses(clsList);
 

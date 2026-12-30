@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { useCurrentProfile } from '@/components/layout/ProfileContext';
 import {
   CourseClass,
   DEFAULT_GRADE_SCALE,
@@ -12,7 +13,6 @@ import {
   GradeScaleItem,
   LearningOutcome,
   Material,
-  Profile,
 } from '@/types/lms';
 import {
   ArrowLeft,
@@ -35,8 +35,8 @@ export default function ClassDetailPage() {
   const params = useParams();
   const classId = String(params.id);
   const supabase = createClient();
+  const profile = useCurrentProfile();
 
-  const [profile, setProfile] = useState<Profile | null>(null);
   const [cls, setCls] = useState<CourseClass | null>(null);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [categories, setCategories] = useState<GradeCategory[]>([]);
@@ -65,16 +65,11 @@ export default function ClassDetailPage() {
     setTimeout(() => setToast(null), 3500);
   }
 
-  async function loadAll() {
-    setLoading(true);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
+  async function loadAll(silent = false) {
+    if (!silent) setLoading(true);
 
-    const [{ data: prof }, { data: cData }, { data: mData }, { data: catData }, { data: loData }] =
+    const [{ data: cData }, { data: mData }, { data: catData }, { data: loData }] =
       await Promise.all([
-        supabase.from('profiles').select('*').eq('id', user.id).single(),
         supabase.from('classes').select('*').eq('id', classId).single(),
         supabase
           .from('materials')
@@ -93,7 +88,6 @@ export default function ClassDetailPage() {
           .order('code', { ascending: true }),
       ]);
 
-    setProfile(prof as Profile);
     const course = cData as CourseClass;
     setCls(course);
     setMaterials((mData || []) as Material[]);
@@ -153,20 +147,24 @@ export default function ClassDetailPage() {
       status: 'published',
     });
     showToast('Materi & RPS dwibahasa berhasil ditambahkan!');
-    await loadAll();
+    await loadAll(true);
   }
 
   async function toggleMaterialStatus(mat: Material) {
     const next = mat.status === 'published' ? 'draft' : 'published';
+    // Optimistic instant update
+    setMaterials((prev) =>
+      prev.map((m) => (m.id === mat.id ? { ...m, status: next } : m))
+    );
     await supabase.from('materials').update({ status: next }).eq('id', mat.id);
     showToast(`Status materi diubah ke ${next === 'published' ? 'Published' : 'Draft'}.`);
-    await loadAll();
   }
 
   async function deleteMaterial(id: string) {
+    // Optimistic instant removal
+    setMaterials((prev) => prev.filter((m) => m.id !== id));
     await supabase.from('materials').delete().eq('id', id);
     showToast('Materi berhasil dihapus.');
-    await loadAll();
   }
 
   const totalWeight = categories.reduce(

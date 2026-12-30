@@ -1,4 +1,5 @@
-import { createClient } from '@/lib/supabase/server';
+import { redirect } from 'next/navigation';
+import { getCachedAuthContext } from '@/lib/supabase/auth-cache';
 import { computeClassGradebook } from '@/lib/grades';
 import DashboardClient, { DashboardData } from '@/components/dashboard/DashboardClient';
 import {
@@ -10,25 +11,16 @@ import {
   GradeCategory,
   Material,
   McpAuditLog,
-  Profile,
   Quiz,
   QuizAttempt,
   Submission,
 } from '@/types/lms';
 
 export default async function DashboardPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const { data: profileData } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', user!.id)
-    .single();
-
-  const profile = profileData as Profile;
+  const { supabase, user, profile } = await getCachedAuthContext();
+  if (!user || !profile) {
+    redirect('/login');
+  }
 
   const [
     { data: classesData },
@@ -76,7 +68,6 @@ export default async function DashboardPage() {
   const quizAttempts = (attemptsData || []) as QuizAttempt[];
   const mcpLogs = (mcpLogsData || []) as McpAuditLog[];
 
-  // Compute live gradebook rows across all visible classes
   const allGradeRows = classes.flatMap((cls) => {
     const clsEnr = enrollments.filter((e) => e.class_id === cls.id);
     const clsCat = categories.filter((c) => c.class_id === cls.id);
